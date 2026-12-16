@@ -4585,6 +4585,7 @@ let lib = null, libWhere = 'all', libGear = null, libInstrument = '', libQuery =
 // one Delete: empty, or two or more ids. libSelected stays the one clicked last.
 let libPicked = new Set(), libAnchor = '';
 const PICK_KEY = /Mac/.test(navigator.platform) ? '⌘' : 'Ctrl';
+const REMOVE_MANY = 50;     // ids in one removeMany message: a pane takes 4096 bytes (workbench.REMOVE_MANY_MAX)
 function libPick(e, row, rows) {
   const ids = rows.map(r => r.id), from = ids.indexOf(libAnchor || libSelected), to = ids.indexOf(row.id);
   if (e.shiftKey && from >= 0 && to >= 0) {
@@ -4987,7 +4988,7 @@ function libManySide(rows) {
     const ids = rows.map(r => r.id);
     if (!await confirmBox('Delete ' + ids.length + ' captures from the library on this PC? Their files and their versions are deleted here. ' +
                           (onFloor ? onFloor + ' of them ' + (onFloor === 1 ? 'is' : 'are') + ' on the Floor, which keeps ' + (onFloor === 1 ? 'it' : 'them') + ': no slot is cleared.' : 'None of them is on the Floor.'), 'Delete ' + ids.length)) return;
-    ask('library', {do: 'removeMany', id: null, value: ids});
+    for (let at = 0; at < ids.length; at += REMOVE_MANY) ask('library', {do: 'removeMany', id: null, value: ids.slice(at, at + REMOVE_MANY)});
     libPicked = new Set(); libSelected = '';
     drawLibrary();
   };
