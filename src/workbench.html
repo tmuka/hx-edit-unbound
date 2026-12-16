@@ -5192,7 +5192,8 @@ function drawFloorSlots() {
     clear.onclick = e => { e.stopPropagation(); askClear([row]); };
     const use = el('span', 'use ' + cls, words); use.title = [row.here ? 'The loaded preset' : '', ...row.users.map(presetWords)].filter(Boolean).join('\n');
     line.append(chk, el('span', 'no', String(row.slot)), pic, el('b', '', row.name), kind, use, clear);
-    line.onclick = () => { slotSelected = row.slot; drawLibrary(); };
+    // (Shift-click or Ctrl/⌘-click on a row: its box, as on a capture card)
+    line.onclick = e => { if (e.shiftKey || e.ctrlKey || e.metaKey) { chk.onclick(e); return; } slotSelected = row.slot; drawLibrary(); };
     list.append(line);
   }
   if (!shown && slotFilter !== 'free' && slotFilter !== 'all') list.append(el('p', 'note2', 'No slot matches.'));
