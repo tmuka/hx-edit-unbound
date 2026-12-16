@@ -1276,6 +1276,9 @@ function installToneMac(nam, options = {}, binding = null) {
       if (state.trial) throw new Error('End the current preview before putting captures on the Floor.');
       const existing = nam.verifiedCaptureSlot(request.identity, false, undefined);
       if (existing) return {existing};
+      // (shown in a slot that is not read back yet, e.g. one just put there: never a second copy)
+      const shown = nam.shownCaptureSlots(request.identity, undefined);
+      if (shown.length) return {existing: shown[0]};
       const slot = nam.freeSlots().find(value => value >= 1 && value <= 127);
       if (!slot) throw new Error('No empty User IR slot 1–127 is left. Slot 128 is kept for previews.');
       return {slot, transfer: nam.importPreview(request.file, slot, false)};
