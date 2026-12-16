@@ -5003,7 +5003,7 @@ function libManySide(rows) {
 function libManyFloor(rows) {
   const box = el('div'), fs = floorStatus || {}, busy = !!fs.busy, trial = fs.trial !== null && fs.trial !== undefined;
   box.style.cssText = 'display:grid;gap:8px;margin-top:6px';
-  if (storeShown()) return box;
+  if (typeof storeShown === 'function' && storeShown()) return box;   // (no capture store on this branch)
   box.append(el('h5', '', 'On the Floor'));
   if (!fs.navigation && levelSession !== 'open') { box.append(el('span', 'note2', levelSession ? 'Connecting to HX Edit…' : 'Not connected to HX Edit: the Floor actions are not available.')); return box; }
   const todo = rows.filter(r => !(r.irSlots || []).length && !(r.pendingSlots || []).length);

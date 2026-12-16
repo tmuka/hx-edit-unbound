@@ -929,7 +929,7 @@ class LibraryFloorTests(unittest.TestCase):
         page = (ROOT / 'workbench.html').read_text(encoding='utf-8')
         many_side = page[page.index('function libManyFloor('):page.index("// ---- the Floor's slots (Batch 3)")]
         self.assertIn("ask('levels', {do: 'floorPut', ids: ids.slice(at, at + REMOVE_MANY)});", many_side)
-        self.assertIn('if (storeShown()) return box;', many_side)       # a store Floor puts each version on its own
+        self.assertIn("if (typeof storeShown === 'function' && storeShown()) return box;", many_side)       # a store Floor puts each version on its own
         script = (ROOT / 'tone_view.js').read_text(encoding='utf-8')
         self.assertIn("if (request.action === 'floorPut') return floorPut(request);", script)
 
