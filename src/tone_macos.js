@@ -160,7 +160,7 @@ function toneWorkbenchOpen(active, window, session, page) {
 // What a session runs, from the library page or the TONE3000 catalog (one kind since slice 2-1, as on Windows):
 // Preview (audition, end), Load on Floor and Use on Floor on the bound block (slice 6-4), Save of an audition, close,
 // Remove from Floor (slice 6-5), and the Plays on row's choice (target, slice 3-6). '' = allowed.
-const TONE_LIBRARY_ACTIONS = ['close', 'end', 'bind', 'audition', 'save', 'load', 'use', 'floorRemove', 'target'];
+const TONE_LIBRARY_ACTIONS = ['close', 'end', 'bind', 'audition', 'save', 'load', 'use', 'floorRemove', 'floorPut', 'target'];
 function toneLibraryCommand(action) {
   return TONE_LIBRARY_ACTIONS.includes(action) ? '' : 'Not on this Mac yet: the pane cannot do that here.';
 }
@@ -566,7 +566,7 @@ function toneFloorRemove(nam, request) {
 const TONE_EXPORT_WAIT = 12000;
 const TONE_EXPORT_BUSY = 'The current device export has not finished. No new edit was sent.';
 function toneLibraryHolds(action, state) {
-  return ['audition', 'save', 'load', 'use'].includes(action) || ((action === 'end' || action === 'close') && !!state.trial);
+  return ['audition', 'save', 'load', 'use', 'floorPut'].includes(action) || ((action === 'end' || action === 'close') && !!state.trial);
 }
 
 // Slice 3-1: what the typed binding (target_binding_macos.js) reads for the block a session binds, beside what the
@@ -1266,6 +1266,39 @@ function installToneMac(nam, options = {}, binding = null) {
       nam.modelSlot() === state.trial.slot && !!nam.previewName(state.trial);
   }
 
+  async function putOnFloor(state, request) {
+    // Put on the Floor for several library captures (tone_view.js floorPut): one capture a request, into the lowest empty
+    // User IR slot 1..127, registered as its capture. No block is involved, so none needs to be bound, and no preset
+    // changes. A capture already read back in a slot answers with that slot and is not put on the Floor twice.
+    if (typeof request.identity !== 'string' || !/^[a-f0-9]{64}$/.test(request.identity)) throw new Error('Invalid library capture identity.');
+    if (typeof request.file !== 'string' || !request.file) throw new Error('No capture file to put on the Floor.');
+    const free = await main(() => {
+      if (state.trial) throw new Error('End the current preview before putting captures on the Floor.');
+      const existing = nam.verifiedCaptureSlot(request.identity, false, undefined);
+      if (existing) return {existing};
+      const slot = nam.freeSlots().find(value => value >= 1 && value <= 127);
+      if (!slot) throw new Error('No empty User IR slot 1–127 is left. Slot 128 is kept for previews.');
+      return {slot, transfer: nam.importPreview(request.file, slot, false)};
+    });
+    if (free.existing) return {usedSlot: free.existing};
+    const {slot, transfer} = free;
+    let loaded;
+    try {
+      loaded = await until(() => {
+        const refused = nam.importError(transfer);
+        if (refused) throw new Error(refused);
+        return nam.previewName(transfer);
+      }, 12000);
+    } finally {
+      await main(() => nam.release(transfer));
+    }
+    if (!loaded) throw new Error(`HX Edit did not confirm the import. Check User IR ${slot} before retrying.`);
+    await main(() => {
+      if (!nam.registerProfile(transfer)) throw new Error(`The capture is in User IR ${slot}; HX Edit did not confirm it.`);
+    });
+    return {loadedSlot: slot};
+  }
+
   async function upload(state, file, slot, audition) {
     const transfer = await main(() => {
       requireTarget(state);
@@ -1958,7 +1991,7 @@ function installToneMac(nam, options = {}, binding = null) {
       if (refused) throw new Error(refused);
       // (slice 2-3: no new edit while a preview is ending by itself, or was kept after it could not end)
       // (slice 2-4: nor while the session is held after a connection change or an unconfirmed upload)
-      if (['audition', 'save', 'load', 'use'].includes(request.action) &&
+      if (['audition', 'save', 'load', 'use', 'floorPut'].includes(request.action) &&
           (state.quarantine || state.cleanup || state.retained)) {
         throw new Error(state.quarantine ? toneQuarantineText(state) : state.retained || TONE_ENDING);
       }
@@ -1978,6 +2011,8 @@ function installToneMac(nam, options = {}, binding = null) {
       if (toneLibraryHolds(request.action, state)) await hold(state, TONE_EXPORT_BUSY);
       if (request.action === 'floorRemove') {
         Object.assign(result, await main(() => toneFloorRemove(nam, request)));
+      } else if (request.action === 'floorPut') {
+        Object.assign(result, await putOnFloor(state, request));
       } else if (request.action === 'close' || request.action === 'end') {
         // (slice 2-4: an unconfirmed upload is read and named after the preview, if any, is given back)
         const ended = !!state.trial;

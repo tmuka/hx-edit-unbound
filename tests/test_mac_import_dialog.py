@@ -201,7 +201,12 @@ result.dialogs = dialogs; result.imports = imports; result.name = toneImport.nam
     def test_the_audition_is_called_only_from_the_main_queue(self):
         # tone_macos.js calls importPreview inside main() (hx_nam_dispatch: a block on the main queue), never inside a
         # hook's callback.
-        self.assertEqual(len(re.findall(r'nam\.importPreview\(', TONE)), 1)
+        # (two calls: the bound block's upload, and Put on the Floor for several captures, which binds no block)
+        calls = [m.start() for m in re.finditer(r'nam\.importPreview\(', TONE)]
+        self.assertEqual(len(calls), 2)
+        for at in calls:
+            opened = TONE.rindex('await main(() => {', 0, at)
+            self.assertNotIn('\n    });', TONE[opened:at])          # still inside that main() block
         self.assertIn('const transfer = await main(() => {\n      requireTarget(state);\n'
                       '      const transfer = nam.importPreview(file, slot, audition);', TONE)
         self.assertIn("const dispatch = new NativeFunction(library.getExportByName('hx_nam_dispatch')", TONE)
