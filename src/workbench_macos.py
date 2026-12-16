@@ -370,6 +370,8 @@ class MacLayouts:
                 library.remove_picture(choice)
             elif do == 'remove':
                 library.remove(identity)
+            elif do == 'removeMany':
+                library.remove_many(choice)
             elif do == 'openSource':
                 self.open_page(choice)               # (a TONE3000 page, checked: in the player's browser)
         except (OSError, ValueError, KeyError) as error:
